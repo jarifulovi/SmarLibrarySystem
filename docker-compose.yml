@@ -1,0 +1,110 @@
+services:
+  # Database Services
+  user-db:
+    image: mongo:7.0
+    container_name: user-db
+    networks:
+      - smart-library-network
+    ports:
+      - "27017:27017"
+    volumes:
+      - user-db-data:/data/db
+    environment:
+      - MONGO_INITDB_DATABASE=user_db
+
+  book-db:
+    image: mongo:7.0
+    container_name: book-db
+    networks:
+      - smart-library-network
+    ports:
+      - "27018:27017"
+    volumes:
+      - book-db-data:/data/db
+    environment:
+      - MONGO_INITDB_DATABASE=book_db
+
+  loan-db:
+    image: mongo:7.0
+    container_name: loan-db
+    networks:
+      - smart-library-network
+    ports:
+      - "27019:27017"
+    volumes:
+      - loan-db-data:/data/db
+    environment:
+      - MONGO_INITDB_DATABASE=loan_db
+
+  # Application Services
+  userservice:
+    image: userservice:latest
+    container_name: userservice-container
+    networks:
+      - smart-library-network
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+      - MONGODB_URI=mongodb://user-db:27017/user_db
+      - BOOK_SERVICE_URL=http://bookservice-container:3002
+      - LOAN_SERVICE_URL=http://loanservice-container:3003
+      - NODE_ENV=production
+    depends_on:
+      - user-db
+
+  bookservice:
+    image: bookservice:latest
+    container_name: bookservice-container
+    networks:
+      - smart-library-network
+    ports:
+      - "3002:3002"
+    environment:
+      - PORT=3002
+      - MONGODB_URI=mongodb://book-db:27017/book_db
+      - USER_SERVICE_URL=http://userservice-container:3001
+      - LOAN_SERVICE_URL=http://loanservice-container:3003
+      - NODE_ENV=production
+    depends_on:
+      - book-db
+
+  loanservice:
+    image: loanservice:latest
+    container_name: loanservice-container
+    networks:
+      - smart-library-network
+    ports:
+      - "3003:3003"
+    environment:
+      - PORT=3003
+      - MONGODB_URI=mongodb://loan-db:27017/loan_db
+      - USER_SERVICE_URL=http://userservice-container:3001
+      - BOOK_SERVICE_URL=http://bookservice-container:3002
+      - NODE_ENV=production
+    depends_on:
+      - loan-db
+
+  nginx-gateway:
+    image: nginx-gateway:latest
+    container_name: nginx-gateway
+    networks:
+      - smart-library-network
+    ports:
+      - "80:80"
+    depends_on:
+      - userservice
+      - bookservice
+      - loanservice
+
+networks:
+  smart-library-network:
+    driver: bridge
+
+volumes:
+  user-db-data:
+    driver: local
+  book-db-data:
+    driver: local
+  loan-db-data:
+    driver: local
